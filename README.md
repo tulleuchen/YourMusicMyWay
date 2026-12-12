@@ -1,25 +1,16 @@
 # YourMusicMyWay
 
-Account-free music discovery prototype. Spotify links are identified using public oEmbed metadata; playback is delegated to YouTube.
+A static music discovery site. Open index.html or run `python -m http.server 8000` in Codespaces and open port 8000. No backend or keys are required.
 
-## Run in GitHub Codespaces
-Upload the contents of this directory to a repository. Create a Codespace on the main branch. In its terminal run:
+Paste a Spotify link or enter a name and choose its type. Browser access to Spotify oEmbed may fail because of network or cross-origin restrictions. In that case open the source link and enter the title or tracks manually. Playlists require manual transcription.
 
-```bash
-uvicorn app:app --host 0.0.0.0 --port 8000
-```
+Use Find song or Find all to reveal YouTube Music and YouTube searches. Paste a chosen recording's watch link to enable embedded playback and automatic advancement to the next selected recording. Some videos disallow embedding. The static site does not perform API-key-based candidate searches.
 
-Open forwarded port 8000. Locally, install `pip install -r requirements.txt` first.
+## GitHub Actions
 
-## Current capabilities and limits
-- Spotify track, artist, album and playlist URL detection; manual text with type selection.
-- Public Spotify oEmbed title and artwork (network access required).
-- YouTube Music and YouTube search links, no account or API key needed.
-- Playlist preview artwork and manual track transcription. No automatic OCR or full playlist retrieval yet.
-- Optional `YOUTUBE_API_KEY` environment variable enables official YouTube video search candidates. Select a recording before playback. Never commit the key; use Codespaces secrets.
-- YouTube IFrame player with play/pause, next resolved track and external playback link. Embedding may be prohibited; actual playback depends on YouTube and browser settings.
-- Automatic YouTube Music matching and automatic fallback from that service are not implemented yet. The search links are manual.
-- No shareable conversion persistence, authentication, or production hosting yet.
+Branch pushes and PRs to main run Chromium smoke tests using simulated provider responses. Download the static preview artifact from the run and extract it before opening index.html. Artifacts are public to signed-in repository readers. There is no hosted /dev/ route or password in this build.
+
+Select GitHub Actions as the source in Settings → Pages before merging. Only successful pushes to main publish the site. The artifact includes only index.html and music.js.
 
 ## Regression example
 https://open.spotify.com/playlist/37i9dQZEVXgLPYpOhjmqBl
@@ -32,10 +23,3 @@ Low |
 Strung Out Again | Elliott Smith
 ```
 
-## Next milestones
-1. Test live oEmbed for each content type.
-2. Investigate permitted automatic metadata extraction and preview image recognition.
-3. Implement YouTube Music candidate search using a permitted provider, then YouTube fallback.
-4. Improve matching confidence and ambiguous results.
-5. Test embedded playback and external fallback in Codespaces.
-6. Review provider terms, quotas, privacy and branding before public deployment.
