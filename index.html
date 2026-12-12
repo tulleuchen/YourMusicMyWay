@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YourMusicMyWay</title><style>
+*{box-sizing:border-box}body{font:16px system-ui;background:#111318;color:#eee;margin:0}main{max-width:760px;margin:40px auto;padding:20px}h1{margin-bottom:0}p,small{color:#aeb5c0}section{background:#1d2028;border:1px solid #353945;border-radius:14px;padding:20px;margin:20px 0}input,textarea,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #505665;background:#252a34;color:white}input,textarea{width:100%;margin:8px 0}button{cursor:pointer}button:disabled{opacity:.5}a{color:#9dc9ff} .row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #353945;flex-wrap:wrap}.grow{flex:1;min-width:150px}img{max-width:150px;border-radius:8px}iframe{width:100%;aspect-ratio:16/9;border:0}label{display:block;margin-top:12px}.links{display:flex;gap:15px;flex-wrap:wrap}#status{white-space:pre-wrap}
+</style></head><body><main><h1>YourMusicMyWay</h1><p>Listen on your preferred music service.</p>
+<section><form id="form"><label for="entry">Music link or name</label><input id="entry" required placeholder="Paste a Spotify link or enter a name">
+<label for="kind">Content type</label><select id="kind"><option value="auto">Auto-detect</option><option value="track">Song</option><option value="artist">Artist</option><option value="album">Album</option><option value="playlist">Playlist</option></select>
+<label>Preferred service: YouTube Music</label><br><button>Find my music</button></form><p id="status" role="status"></p></section>
+<section id="results" hidden><h2 id="title"></h2><img id="cover" hidden alt="Public source preview"><p id="note"></p><div id="direct"></div>
+<div id="manual" hidden><label for="tracks">Add tracks visible in the preview (one per line, Song | Artist)</label><textarea id="tracks" rows="5"></textarea><button id="add">Load tracks</button></div>
+<p><button id="all" hidden>Find all</button></p><div id="list"></div><div id="player"></div></section>
+</main><script>
+const $=id=>document.getElementById(id);
+let rows=[], generation=0, player=null, active=null;
+function el(tag,text,parent){const e=document.createElement(tag);if(text)e.textContent=text;if(parent)parent.append(e);return e}
+function link(parent,text,url){const a=el('a',text,parent);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function links(parent,q){const d=el('div','',parent);d.className='links';link(d,'Search YouTube Music','https://music.youtube.com/search?q='+encodeURIComponent(q));link(d,'Search YouTube','https://www.youtube.com/results?search_query='+encodeURIComponent(q))}
+async function api(path,data){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Request failed');return j}
+$('entry').oninput=()=>{const m=$('entry').value.match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|artist|album|playlist)\//);$('status').textContent=m?'Detected: '+({track:'Song',artist:'Artist',album:'Album',playlist:'Playlist'}[m[1]]):''};
+$('form').onsubmit=async e=>{e.preventDefault();const g=++generation;$('status').textContent='Identifying…';$('results').hidden=true;stop();rows=[];$('list').replaceChildren();$('direct').replaceChildren();$('manual').hidden=true;$('all').hidden=true;$('cover').hidden=true;
+try{const d=await api('/api/identify',{value:$('entry').value,kind:$('kind').value});if(g!==generation)return;$('title').textContent=d.title;$('results').hidden=false;$('status').textContent='Identified: '+d.kind;
+if(d.image){try{const u=new URL(d.image);if(u.protocol==='https:'){$('cover').src=u.href;$('cover').hidden=false}}catch{}}
+$('note').textContent=d.partial?'Partial playlist: enter tracks from the public preview. Automatic image reading is not implemented yet.':'Search results are not verified matches.';
+if(d.kind==='playlist'){$('manual').hidden=false;$('tracks').value=''}else if(d.kind==='track'){addRows([{title:d.title,artist:''}])}else{links($('direct'),d.title+' '+d.kind)}
+}catch(e){if(g===generation)$('status').textContent=e.message}};
+$('add').onclick=()=>{stop();addRows($('tracks').value.split('\n').filter(x=>x.trim()).map(x=>{const [title,...a]=x.split('|');return {title:title.trim(),artist:a.join('|').trim()}}))};
+function addRows(tracks){rows=[];$('list').replaceChildren();for(const t of tracks){const row=el('div','',$('list'));row.className='row';const info=el('div','',row);info.className='grow';el('strong',t.title,info);el('div',t.artist,info);const b=el('button','Find song',row);const detail=el('div','',info);const item={...t,b,detail,id:null,busy:false};rows.push(item);b.onclick=()=>item.id?play(item):find(item)}$('all').hidden=!rows.length}
+async function find(item){if(item.busy||item.id)return;item.busy=true;item.b.disabled=true;item.b.textContent='Searching…';item.detail.replaceChildren();links(item.detail,item.title+' '+item.artist);
+try{const d=await api('/api/match',{title:item.title,artist:item.artist});if(d.message)el('p',d.message,item.detail);for(const c of d.candidates){const b=el('button',c.title+' · '+c.channel,item.detail);b.onclick=()=>{item.id=c.id;item.b.textContent='Play';item.detail.replaceChildren();el('small','User-selected YouTube recording',item.detail);link(item.detail,'Open recording','https://www.youtube.com/watch?v='+encodeURIComponent(c.id))}}if(d.candidates.length)el('p','Select the correct recording above.',item.detail)}catch(e){el('p',e.message,item.detail)}finally{item.busy=false;item.b.disabled=false;if(!item.id)item.b.textContent='Find song'}}
+$('all').onclick=async()=>{const snapshot=[...rows];$('all').disabled=true;for(const r of snapshot){if(!rows.includes(r))break;await find(r)}$('all').disabled=false};
+function stop(){if(player){try{player.destroy()}catch{}player=null}if(active)active.b.textContent='Play';active=null;$('player').replaceChildren()}
+function play(item){if(active===item&&player){try{if(player.getPlayerState()===1)player.pauseVideo();else player.playVideo()}catch{}return}stop();active=item;const host=el('div','',$('player'));const fallback=el('p','',$('player'));link(fallback,'Open recording in a new window','https://www.youtube.com/watch?v='+encodeURIComponent(item.id));
+function fail(){item.b.textContent='Play';fallback.prepend(document.createTextNode('This recording cannot play in our embedded player. '))}
+if(!window.YT?.Player){fail();return}player=new YT.Player(host,{videoId:item.id,playerVars:{autoplay:1,playsinline:1},events:{onError:fail,onStateChange:e=>{if(active!==item)return;item.b.textContent=e.data===1?'Pause':'Play';if(e.data===0){const next=rows.slice(rows.indexOf(item)+1).find(r=>r.id);if(next)play(next)}}}})}
+</script><script src="https://www.youtube.com/iframe_api" async></script></body></html>
